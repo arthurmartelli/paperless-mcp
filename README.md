@@ -80,6 +80,7 @@ Everything is configured through environment variables with the `PAPERLESS_MCP_`
 | `PAPERLESS_MCP_PAPERLESS_URL` | (none) | **Yes** | Base URL of the Paperless-NGX REST API, without a trailing slash. |
 | `PAPERLESS_MCP_API_TOKEN` | (none) | **Yes** | Paperless service-account token used for outbound API requests. |
 | `PAPERLESS_MCP_PAPERLESS_PUBLIC_URL` | (none) | No | Public Paperless UI URL for user-visible links; defaults to PAPERLESS_URL. |
+| `PAPERLESS_MCP_REMOTE_USER_HEADER` | (none) | No | Act as each OIDC-signed-in caller: name them in this header, by their preferred_username claim, instead of sending API_TOKEN. Needs Paperless's PAPERLESS_ENABLE_HTTP_REMOTE_USER_API, and every proxy in front of Paperless must strip the header. API_TOKEN's user needs view_user, to check the user exists. |
 <!-- GENERATED-ENV-TABLE-DOMAIN-END -->
 
 Every variable the server reads, the shared ones included, is in the [configuration reference](docs/reference/configuration.md); `.env.example` lists the same surface in copy-paste form, and the [config wizard](https://pvliesdonk.github.io/paperless-mcp/latest/reference/configuration-generator/) writes one for your deployment.

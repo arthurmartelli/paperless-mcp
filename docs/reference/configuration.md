@@ -274,6 +274,7 @@ Markdown uploads and task tracking.
 | `PAPERLESS_MCP_HTTP_RETRIES` | `2` | No | Retries for idempotent requests after network errors or 5xx responses. |
 | `PAPERLESS_MCP_DEFAULT_PAGE_SIZE` | `25` | No | Default page size for list tools, from 1 through 100. |
 | `PAPERLESS_MCP_PAPERLESS_PUBLIC_URL` | (none) | No | Public Paperless UI URL for user-visible links; defaults to PAPERLESS_URL. |
+| `PAPERLESS_MCP_REMOTE_USER_HEADER` | (none) | No | Act as each OIDC-signed-in caller: name them in this header, by their preferred_username claim, instead of sending API_TOKEN. Needs Paperless's PAPERLESS_ENABLE_HTTP_REMOTE_USER_API, and every proxy in front of Paperless must strip the header. API_TOKEN's user needs view_user, to check the user exists. |
 
 ### Transfer
 

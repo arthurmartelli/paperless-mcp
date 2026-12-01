@@ -502,6 +502,14 @@
       "advancedGroup": "Paperless"
     },
     {
+      "id": "remote_user_header",
+      "label": "Remote User Header",
+      "type": "text",
+      "var": "PAPERLESS_MCP_REMOTE_USER_HEADER",
+      "help": "Act as each OIDC-signed-in caller: name them in this header, by their preferred_username claim, instead of sending API_TOKEN. Needs Paperless's PAPERLESS_ENABLE_HTTP_REMOTE_USER_API, and every proxy in front of Paperless must strip the header. API_TOKEN's user needs view_user, to check the user exists.",
+      "advancedGroup": "Paperless"
+    },
+    {
       "id": "transfer_ttl_default_s",
       "label": "Transfer Ttl Default S",
       "type": "number",

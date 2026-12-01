@@ -33,7 +33,7 @@ Over stdio there is no network listener and no authentication. The MCP client st
 An authenticated caller has every tool the instance exposes. Each tool runs with the server's own privileges: its filesystem and network access, and any credential in its configuration. `PAPERLESS_MCP_TOOLS_ALLOW` and `PAPERLESS_MCP_TOOLS_DENY` trim that set for an instance; see [Configuration](reference/configuration.md).
 
 <!-- DOMAIN-SECURITY-MODEL-SURFACE-START — what THIS server's tools reach; kept across copier update -->
-Every tool acts on one Paperless-NGX instance, the one at `PAPERLESS_MCP_PAPERLESS_URL`, and sends every request with the single API token in `PAPERLESS_MCP_API_TOKEN`. The tools make no other outbound requests; the server itself also connects to the OIDC provider in the OIDC modes, and to the network store a `PAPERLESS_MCP_KV_STORE_URL` or `PAPERLESS_MCP_TASKS_URL` names (Redis, DynamoDB or MongoDB). An authenticated caller acts as the Paperless user that owns that token, and the permissions Paperless grants that user are the only limit on what the tools can do:
+Every tool acts on one Paperless-NGX instance, the one at `PAPERLESS_MCP_PAPERLESS_URL`, and sends every request with the single API token in `PAPERLESS_MCP_API_TOKEN`. The tools make no other outbound requests; the server itself also connects to the OIDC provider in the OIDC modes, and to the network store a `PAPERLESS_MCP_KV_STORE_URL` or `PAPERLESS_MCP_TASKS_URL` names (Redis, DynamoDB or MongoDB). An authenticated caller acts as the Paperless user that owns that token, or, with `PAPERLESS_MCP_REMOTE_USER_HEADER` set, as their own Paperless user; the permissions Paperless grants that user are the only limit on what the tools can do:
 
 - **Read** documents, their OCR text, thumbnails, file metadata, notes, history and suggestions, as well as tags, correspondents, document types, storage paths, custom fields, saved views, share links, tasks and instance statistics.
 - **Change** document metadata, notes, tags, correspondents, document types and custom fields, one at a time or in bulk.
@@ -43,6 +43,8 @@ Every tool acts on one Paperless-NGX instance, the one at `PAPERLESS_MCP_PAPERLE
 A service-account token with only the permissions the deployment needs is the way to narrow this set. Hiding the delete tools with `PAPERLESS_MCP_TOOLS_DENY` changes the tool list the model sees. The token's permissions stay the same.
 
 Over HTTP with `PAPERLESS_MCP_BASE_URL` set, `create_download_link` and `create_upload_link` issue single-use links. A link needs no credential: whoever holds it can use it once, before it expires. The server re-checks the document against Paperless when a download link is redeemed.
+
+With `PAPERLESS_MCP_REMOTE_USER_HEADER` set, the server names each OIDC caller in that header, by their `preferred_username` claim, and Paperless trusts it as a sign-in. Anything else that can reach Paperless with that header can act as any user, so the proxies in front of Paperless must strip it. A transfer link acts as the caller who created it. [Acting as each caller](design/remote-user.md) has the details.
 <!-- DOMAIN-SECURITY-MODEL-SURFACE-END -->
 
 ## What answers without a credential

@@ -24,6 +24,7 @@ from paperless_mcp.client.storage_paths import StoragePathsClient
 from paperless_mcp.client.system import SystemClient
 from paperless_mcp.client.tags import TagsClient
 from paperless_mcp.client.tasks import TasksClient
+from paperless_mcp.client.users import UsersClient
 
 
 class PaperlessClient:
@@ -34,12 +35,14 @@ class PaperlessClient:
         *,
         base_url: str,
         api_token: str,
+        remote_user_header: str | None = None,
         timeout_seconds: float = 30.0,
         max_retries: int = 2,
     ) -> None:
         self._http = PaperlessHTTP(
             base_url=base_url,
             api_token=api_token,
+            remote_user_header=remote_user_header,
             timeout_seconds=timeout_seconds,
             max_retries=max_retries,
         )
@@ -53,6 +56,7 @@ class PaperlessClient:
         self.share_links = ShareLinksClient(self._http)
         self.tasks = TasksClient(self._http)
         self.system = SystemClient(self._http)
+        self.users = UsersClient(self._http)
 
     @property
     def http(self) -> PaperlessHTTP:

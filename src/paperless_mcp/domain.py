@@ -120,6 +120,7 @@ def build_tool_context(config: ProjectConfig) -> ToolContext:
     client = PaperlessClient(
         base_url=config.paperless_url,
         api_token=config.api_token,
+        remote_user_header=config.remote_user_header,
         timeout_seconds=config.http_timeout_seconds,
         max_retries=config.http_retries,
     )

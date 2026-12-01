@@ -21,22 +21,28 @@ from pydantic import ValidationError as PydanticValidationError
 
 from paperless_mcp._transfer_models import (
     DownloadHandle,
+    DownloadReference,
     UploadHandle,
     UploadReference,
     render_markdown,
 )
 from paperless_mcp._transfer_uploads import UploadReceiver
+from paperless_mcp.callers import CallerError, check_user
+from paperless_mcp.client._caller import acting_as, acting_user
 from paperless_mcp.client._errors import PaperlessAPIError
 from paperless_mcp.tools._errors import raise_classified
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from fastmcp import FastMCP
 
     from paperless_mcp.config import ProjectConfig
     from paperless_mcp.tools._context import ToolContext
 
 
-_RefT = TypeVar("_RefT", DownloadHandle, UploadReference)
+_RefT = TypeVar("_RefT", DownloadReference, UploadReference)
+_ResultT = TypeVar("_ResultT")
 
 _DOWNLOAD_TOOL = "create_download_link"
 _UPLOAD_TOOL = "create_upload_link"
@@ -47,6 +53,8 @@ class PaperlessTransferSink:
 
     def __init__(self, ctx: ToolContext, config: ProjectConfig) -> None:
         self._documents = ctx.client.documents
+        self._users = ctx.client.users
+        self._public_url = config.public_url
         self._config = config.server
         self._uploads = UploadReceiver(
             self._documents,
@@ -73,7 +81,9 @@ class PaperlessTransferSink:
         self._check_visible(_DOWNLOAD_TOOL)
         download = DownloadHandle.model_validate_json(handle)
         try:
-            return await self._read_document(download)
+            return await self._as_owner(
+                download.owner, lambda: self._read_document(download)
+            )
         except PaperlessAPIError as exc:
             raise _transfer_error(exc) from exc
 
@@ -111,9 +121,25 @@ class PaperlessTransferSink:
         self._check_visible(_UPLOAD_TOOL)
         upload = UploadHandle.model_validate_json(handle)
         try:
-            return await self._uploads.receive(upload, body)
+            return await self._as_owner(
+                upload.owner, lambda: self._uploads.receive(upload, body)
+            )
         except PaperlessAPIError as exc:
             raise _transfer_error(exc) from exc
+
+    async def _as_owner(
+        self, owner: str | None, transfer: Callable[[], Awaitable[_ResultT]]
+    ) -> _ResultT:
+        """Run *transfer* as the caller who created the link, if one did."""
+        if owner is None:
+            return await transfer()
+        try:
+            await check_user(self._users, owner, self._public_url)
+        except CallerError as exc:
+            # Deleted since: Paperless would make a new, empty account.
+            raise TransferSinkError(403) from exc
+        with acting_as(owner):
+            return await transfer()
 
 
 def _transfer_error(exc: PaperlessAPIError) -> TransferSinkError:
@@ -140,8 +166,10 @@ def _parse_ref(model: type[_RefT], ref: str, tool: str) -> _RefT:
         ) from exc
 
 
-async def _validate_download(ctx: ToolContext, ref: str) -> str:
-    download = _parse_ref(DownloadHandle, ref, _DOWNLOAD_TOOL)
+async def _validate_download(ctx: ToolContext, ref: str, owner: str | None) -> str:
+    download = DownloadHandle(
+        **_parse_ref(DownloadReference, ref, _DOWNLOAD_TOOL).model_dump(), owner=owner
+    )
     try:
         document = await ctx.client.documents.get(download.document_id)
     except PaperlessAPIError as exc:
@@ -156,7 +184,7 @@ async def _validate_download(ctx: ToolContext, ref: str) -> str:
     return download.model_dump_json()
 
 
-def _validate_upload(ref: str, ttl_max_s: float) -> str:
+def _validate_upload(ref: str, ttl_max_s: float, owner: str | None) -> str:
     destination = _parse_ref(UploadReference, ref, _UPLOAD_TOOL)
     # Core's validator does not receive ttl_s. Retain receipts for the
     # maximum possible link lifetime; core alone resolves the actual TTL.
@@ -164,6 +192,7 @@ def _validate_upload(ref: str, ttl_max_s: float) -> str:
         **destination.model_dump(),
         operation_id=uuid4().hex,
         expires_at=time.time() + ttl_max_s,
+        owner=owner,
     )
     return upload.model_dump_json()
 
@@ -187,9 +216,11 @@ def register_transfers(mcp: FastMCP, ctx: ToolContext, config: ProjectConfig) ->
         Returns:
             Validated serialized handle for the transfer sink.
         """
+        # The caller the tool call acts as, if any: the link acts as them too.
+        owner = acting_user()
         if kind == "download":
-            return await _validate_download(ctx, ref)
-        return _validate_upload(ref, config.transfer.ttl_max_s)
+            return await _validate_download(ctx, ref, owner)
+        return _validate_upload(ref, config.transfer.ttl_max_s, owner)
 
     register_transfer_routes(
         mcp,

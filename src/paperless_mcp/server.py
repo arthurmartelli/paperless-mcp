@@ -266,6 +266,12 @@ def make_server(
         "its id; pass that id to the document tools.",
         role=InstructionRole.INSTANCE,
     )
+    # Each signed-in caller acts as their own Paperless user. Over stdio nobody
+    # signs in, so there is no one to act as.
+    if transport != "stdio" and config.remote_user_header:
+        from paperless_mcp.callers import register_callers
+
+        register_callers(mcp, tool_context_for(mcp).client.users, config.public_url)
     # Transfer links are additive: existing HTTP deployments without BASE_URL
     # keep their inline tools. The configured URL must route /transfer/{token}.
     if transport != "stdio" and config.server.base_url:

@@ -13,12 +13,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Generator
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 
+from paperless_mcp.client._caller import acting_user
 from paperless_mcp.client._errors import PaperlessAPIError, error_from_response
 from paperless_mcp.client._payload import PayloadVersion
 
@@ -50,6 +51,31 @@ class _SecretMaskFilter(logging.Filter):
 logger.addFilter(_SecretMaskFilter())
 
 
+class _CallerAuth(httpx.Auth):
+    """Authorize each request as its caller, or else with the server's token."""
+
+    def __init__(self, token: str, remote_user_header: str | None) -> None:
+        self._token = token
+        self._remote_user_header = remote_user_header
+
+    def auth_flow(
+        self, request: httpx.Request
+    ) -> Generator[httpx.Request, httpx.Response, None]:
+        username = acting_user()
+        if username is None:
+            request.headers["Authorization"] = f"Token {self._token}"
+        elif self._remote_user_header is None:
+            msg = "acting as a caller needs a remote-user header"
+            raise RuntimeError(msg)
+        else:
+            request.headers[self._remote_user_header] = username
+            # Paperless signs the header's user into a session and sets its
+            # cookie, which the shared cookie jar would send with the next
+            # caller's request.
+            request.headers.pop("Cookie", None)
+        yield request
+
+
 class PaperlessHTTP:
     """Async HTTP client wrapping :class:`httpx.AsyncClient` for Paperless-NGX.
 
@@ -62,6 +88,7 @@ class PaperlessHTTP:
         base_url: str,
         api_token: str,
         *,
+        remote_user_header: str | None = None,
         timeout_seconds: float = 30.0,
         max_retries: int = 2,
         backoff_factor: float = 0.5,
@@ -76,9 +103,7 @@ class PaperlessHTTP:
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
             timeout=httpx.Timeout(timeout_seconds),
-            headers={
-                "Authorization": f"Token {api_token}",
-            },
+            auth=_CallerAuth(api_token, remote_user_header),
         )
 
     @property

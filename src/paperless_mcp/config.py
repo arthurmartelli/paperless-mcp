@@ -159,6 +159,21 @@ class ProjectConfig:
         """
         return self.paperless_public_url or self.paperless_url
 
+    remote_user_header: str | None = field(
+        default=None,
+        metadata={
+            "help": (
+                "Act as each OIDC-signed-in caller: name them in this header, by "
+                "their preferred_username claim, instead of sending API_TOKEN. "
+                "Needs Paperless's PAPERLESS_ENABLE_HTTP_REMOTE_USER_API, and "
+                "every proxy in front of Paperless must strip the header. "
+                "API_TOKEN's user needs view_user, to check the user exists."
+            ),
+            "tags": ("paperless", "readme"),
+            "wizard": {"group": "Paperless"},
+        },
+    )
+
     # CONFIG-FIELDS-END
 
     def __post_init__(self) -> None:
@@ -237,5 +252,6 @@ class ProjectConfig:
             http_retries=int(env(_ENV_PREFIX, "HTTP_RETRIES") or 2),
             default_page_size=int(env(_ENV_PREFIX, "DEFAULT_PAGE_SIZE") or 25),
             paperless_public_url=env(_ENV_PREFIX, "PAPERLESS_PUBLIC_URL"),
+            remote_user_header=env(_ENV_PREFIX, "REMOTE_USER_HEADER") or None,
             # CONFIG-FROM-ENV-END
         )

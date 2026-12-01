@@ -49,18 +49,29 @@ class UploadReference(BaseModel):
 
 
 class UploadHandle(UploadReference):
-    """Persisted destination with server-owned identity and receipt retention."""
+    """Persisted destination with server-owned identity and receipt retention.
+
+    ``owner`` is the Paperless user the creating call acted as, if any;
+    redeeming the link acts as them too.
+    """
 
     operation_id: str
     expires_at: float = Field(gt=0, allow_inf_nan=False)
+    owner: str | None = None
 
 
-class DownloadHandle(BaseModel):
-    """A document and the file representation to retrieve at redemption."""
+class DownloadReference(BaseModel):
+    """A caller-supplied document and the file representation to retrieve."""
 
     model_config = ConfigDict(extra="forbid")
     document_id: PositiveId
     variant: DocumentVariant = "original"
+
+
+class DownloadHandle(DownloadReference):
+    """Persisted download, with the Paperless user the creating call acted as."""
+
+    owner: str | None = None
 
 
 def render_markdown(document: Document) -> bytes:
